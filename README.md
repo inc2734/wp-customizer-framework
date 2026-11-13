@@ -51,6 +51,29 @@ $control->partial( [
 ] );
 ```
 
+### Lazy control UI arguments
+
+Use the optional `ui_args_callback` to build labels, descriptions, choices, and other UI arguments only when they are needed:
+
+```php
+Framework::control( 'select', 'layout', [
+  'default' => 'wide',
+  'ui_args_callback' => function () {
+    return [
+      'label' => __( 'Layout', 'my-theme' ),
+      'choices' => [
+        'wide' => __( 'Wide', 'my-theme' ),
+        'narrow' => __( 'Narrow', 'my-theme' ),
+      ],
+    ];
+  },
+] );
+```
+
+The callback takes no arguments and returns an array. It runs once, when UI arguments are first read or the control is registered. Sanitizers that need choices also resolve it. `get_control()` still returns the original concrete control object; reading settings and defaults does not invoke the callback.
+
+Supply all setting arguments, including `default`, `type`, `capability`, and sanitization callbacks, outside `ui_args_callback`. Setting arguments returned by the callback are ignored. Explicit UI arguments and values assigned with `set_arg()` or `set_extend_arg()` take precedence over deferred values, including assignments made before the callback runs. Existing controls without the callback retain their behavior.
+
 ### Set styles
 ```
 use Inc2734\WP_Customizer_Framework\Style;

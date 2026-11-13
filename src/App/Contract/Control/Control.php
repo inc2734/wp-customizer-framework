@@ -77,6 +77,13 @@ abstract class Control {
 	protected $extend_args = array();
 
 	/**
+	 * Builds UI arguments on first access. Explicit arguments take precedence.
+	 *
+	 * @var callable|null
+	 */
+	protected $ui_args_callback;
+
+	/**
 	 * @var Section
 	 */
 	protected $section;
@@ -91,6 +98,9 @@ abstract class Control {
 	 * @param array  $args       Array of argment.
 	 */
 	public function __construct( $control_id, $args = array() ) {
+		$ui_args_callback = isset( $args['ui_args_callback'] ) ? $args['ui_args_callback'] : null;
+		unset( $args['ui_args_callback'] );
+
 		foreach ( $args as $key => $value ) {
 			if ( array_key_exists( $key, $this->setting_args ) ) {
 				$this->set_setting_arg( $key, $value );
@@ -101,7 +111,8 @@ abstract class Control {
 			}
 		}
 
-		$this->control_id = $control_id;
+		$this->control_id       = $control_id;
+		$this->ui_args_callback = is_callable( $ui_args_callback ) ? $ui_args_callback : null;
 
 		if ( ! $this->get_setting_arg( 'sanitize_callback' ) ) {
 			$this->set_setting_arg( 'sanitize_callback', $this->sanitize_callback() );
@@ -133,6 +144,7 @@ abstract class Control {
 	 * @return array
 	 */
 	public function get_args() {
+		$this->_resolve_ui_args();
 		return $this->args;
 	}
 
@@ -143,6 +155,7 @@ abstract class Control {
 	 * @return mixed
 	 */
 	public function get_arg( $key ) {
+		$this->_resolve_ui_args();
 		return array_key_exists( $key, $this->args )
 			? $this->args[ $key ]
 			: false;
@@ -175,6 +188,7 @@ abstract class Control {
 	 * @return array
 	 */
 	public function get_extend_args() {
+		$this->_resolve_ui_args();
 		return $this->extend_args;
 	}
 
@@ -185,9 +199,40 @@ abstract class Control {
 	 * @return mixed
 	 */
 	public function get_extend_arg( $key ) {
+		$this->_resolve_ui_args();
 		return array_key_exists( $key, $this->extend_args )
 			? $this->extend_args[ $key ]
 			: false;
+	}
+
+	/**
+	 * Resolve UI arguments once without changing setting arguments.
+	 */
+	protected function _resolve_ui_args() {
+		if ( ! $this->ui_args_callback ) {
+			return;
+		}
+
+		$callback               = $this->ui_args_callback;
+		$this->ui_args_callback = null;
+		$args                   = call_user_func( $callback );
+		if ( ! is_array( $args ) ) {
+			return;
+		}
+
+		foreach ( $args as $key => $value ) {
+			if ( array_key_exists( $key, $this->setting_args ) || 'ui_args_callback' === $key ) {
+				continue;
+			}
+
+			if ( in_array( $key, $this->args_keys, true ) ) {
+				if ( ! array_key_exists( $key, $this->args ) ) {
+					$this->args[ $key ] = $value;
+				}
+			} elseif ( ! array_key_exists( $key, $this->extend_args ) ) {
+				$this->extend_args[ $key ] = $value;
+			}
+		}
 	}
 
 	/**

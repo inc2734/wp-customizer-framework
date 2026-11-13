@@ -22,6 +22,8 @@ class Content extends Base {
 	 * @param WP_Customize_Manager $wp_customize WP_Customize_Manager object.
 	 */
 	public function register_control( WP_Customize_Manager $wp_customize ) {
+		$this->_resolve_ui_args();
+
 		$default_args = get_class_vars( '\Inc2734\WP_Customizer_Framework\App\Customize_Control\Content_Control' );
 		foreach ( $default_args as $key => $value ) {
 			if ( ! array_key_exists( $key, $this->args ) ) {

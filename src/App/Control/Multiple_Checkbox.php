@@ -22,6 +22,8 @@ class Multiple_Checkbox extends Base {
 	 * @param WP_Customize_Manager $wp_customize WP_Customize_Manager object.
 	 */
 	public function register_control( WP_Customize_Manager $wp_customize ) {
+		$this->_resolve_ui_args();
+
 		$default_args = get_class_vars( '\Inc2734\WP_Customizer_Framework\App\Customize_Control\Multiple_Checkbox_Control' );
 		foreach ( $default_args as $key => $value ) {
 			if ( ! array_key_exists( $key, $this->args ) ) {
@@ -54,9 +56,10 @@ class Multiple_Checkbox extends Base {
 			}
 
 			$sanitized_values = array();
+			$choices          = (array) $this->get_arg( 'choices' );
 
 			foreach ( $value as $v ) {
-				if ( ! array_key_exists( $v, $this->args['choices'] ) ) {
+				if ( ! array_key_exists( $v, $choices ) ) {
 					continue;
 				}
 				$sanitized_values[] = $v;

@@ -146,10 +146,10 @@ class Bootstrap {
 	 * @param WP_Customize_Manager $wp_customize WP_Customize_Manager object.
 	 * @param Control              $control      Control object to join.
 	 * @param Section              $section      Section object to join.
-	 * @param Panel                $panel        Panel object to join.
+	 * @param Panel|null           $panel        Panel object to join.
 	 * @return void
 	 */
-	protected function _join( WP_Customize_Manager $wp_customize, Control $control, Section $section, Panel $panel = null ) {
+	protected function _join( WP_Customize_Manager $wp_customize, Control $control, Section $section, ?Panel $panel = null ) {
 		$section_args = $section->get_args();
 
 		if ( ! empty( $panel ) && $panel->get_args() ) {

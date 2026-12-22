@@ -116,6 +116,8 @@ class Bootstrap {
 	 * @return void
 	 */
 	public function _customize_register( WP_Customize_Manager $wp_customize ) {
+		Framework::load_ui();
+
 		$controls = Control_Manager::get_controls();
 		foreach ( $controls as $control ) {
 			$wp_customize->add_setting( $control->get_id(), $control->get_setting_args() );

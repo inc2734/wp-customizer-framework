@@ -10,8 +10,77 @@ namespace Inc2734\WP_Customizer_Framework;
 use Inc2734\WP_Customizer_Framework\App\Manager\Panel_Manager;
 use Inc2734\WP_Customizer_Framework\App\Manager\Section_Manager;
 use Inc2734\WP_Customizer_Framework\App\Manager\Control_Manager;
+use Inc2734\WP_Customizer_Framework\App\Manager\Setting_Manager;
+use Inc2734\WP_Customizer_Framework\App\Setting;
 
 class Framework {
+
+	/**
+	 * Pending registrations, or null once UI registration has completed.
+	 *
+	 * @var callable[]|null
+	 */
+	private static $ui_callbacks = array();
+
+	/**
+	 * @var bool
+	 */
+	private static $loading_ui = false;
+
+	/**
+	 * Register setting arguments without constructing a control.
+	 *
+	 * @param string $id   Setting ID.
+	 * @param array  $args Setting arguments.
+	 * @return Setting
+	 */
+	public static function setting( $id, array $args = array() ) {
+		return Setting_Manager::add( $id, $args );
+	}
+
+	/**
+	 * @param string $id Setting ID.
+	 * @return Setting|null
+	 */
+	public static function get_setting( $id ) {
+		return Setting_Manager::get( $id );
+	}
+
+	/**
+	 * Preserve the original registration order in Customizer previews.
+	 *
+	 * @param callable $callback Registers controls, sections or panels.
+	 */
+	public static function register_ui( callable $callback ) {
+		if ( null === self::$ui_callbacks || is_customize_preview() ) {
+			$callback();
+			return;
+		}
+
+		self::$ui_callbacks[] = $callback;
+	}
+
+	/**
+	 * Resolve pending registrations once, including any queued during loading.
+	 */
+	public static function load_ui() {
+		if ( null === self::$ui_callbacks || self::$loading_ui ) {
+			return;
+		}
+
+		self::$loading_ui = true;
+		try {
+			while ( self::$ui_callbacks ) {
+				$key = array_key_first( self::$ui_callbacks );
+				self::$ui_callbacks[ $key ]();
+				unset( self::$ui_callbacks[ $key ] );
+			}
+			self::$ui_callbacks = null;
+			do_action( 'inc2734_wp_customizer_framework_ui_loaded' );
+		} finally {
+			self::$loading_ui = false;
+		}
+	}
 
 	/**
 	 * Add Panel.

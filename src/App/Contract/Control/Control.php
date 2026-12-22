@@ -9,6 +9,7 @@ namespace Inc2734\WP_Customizer_Framework\App\Contract\Control;
 
 use Inc2734\WP_Customizer_Framework\App\Section;
 use Inc2734\WP_Customizer_Framework\App\Partial;
+use Inc2734\WP_Customizer_Framework\App\Setting;
 use WP_Customize_Manager;
 
 abstract class Control {
@@ -19,9 +20,9 @@ abstract class Control {
 	protected $control_id;
 
 	/**
-	 * @var boolean
+	 * @var Setting
 	 */
-	protected $overridden_default = false;
+	protected $setting;
 
 	/**
 	 * @see https://core.trac.wordpress.org/browser/trunk/src/wp-includes/class-wp-customize-control.php#L210
@@ -55,23 +56,6 @@ abstract class Control {
 	protected $args = array();
 
 	/**
-	 * @see https://core.trac.wordpress.org/browser/trunk/src/wp-includes/class-wp-customize-setting.php#L210
-	 *
-	 * @var array
-	 */
-	protected $setting_args = array(
-		'type'                 => 'theme_mod',
-		'capability'           => 'edit_theme_options',
-		'theme_supports'       => '',
-		'default'              => '',
-		'transport'            => 'refresh',
-		'validate_callback'    => '',
-		'sanitize_callback'    => '',
-		'sanitize_js_callback' => '',
-		'dirty'                => false,
-	);
-
-	/**
 	 * @var array
 	 */
 	protected $extend_args = array();
@@ -94,39 +78,28 @@ abstract class Control {
 	protected $partial;
 
 	/**
-	 * @param string $control_id The Control ID.
-	 * @param array  $args       Array of argment.
+	 * @param string       $control_id The Control ID.
+	 * @param array        $args       Control and setting arguments.
+	 * @param Setting|null $setting    Shared setting for registered controls.
 	 */
-	public function __construct( $control_id, $args = array() ) {
-		$ui_args_callback = isset( $args['ui_args_callback'] ) ? $args['ui_args_callback'] : null;
+	public function __construct( $control_id, $args = array(), ?Setting $setting = null ) {
+		$this->control_id = $control_id;
+		$this->setting    = $setting ?? new Setting( $control_id );
+
+		$ui_args_callback       = $args['ui_args_callback'] ?? null;
+		$this->ui_args_callback = is_callable( $ui_args_callback ) ? $ui_args_callback : null;
 		unset( $args['ui_args_callback'] );
 
-		foreach ( $args as $key => $value ) {
-			if ( array_key_exists( $key, $this->setting_args ) ) {
-				$this->set_setting_arg( $key, $value );
-			} elseif ( in_array( $key, $this->args_keys, true ) ) {
+		$setting_args = array_intersect_key( $args, Setting::DEFAULTS );
+		foreach ( array_diff_key( $args, $setting_args ) as $key => $value ) {
+			if ( in_array( $key, $this->args_keys, true ) ) {
 				$this->set_arg( $key, $value );
 			} else {
 				$this->set_extend_arg( $key, $value );
 			}
 		}
 
-		$this->control_id       = $control_id;
-		$this->ui_args_callback = is_callable( $ui_args_callback ) ? $ui_args_callback : null;
-
-		if ( ! $this->get_setting_arg( 'sanitize_callback' ) ) {
-			$this->set_setting_arg( 'sanitize_callback', $this->sanitize_callback() );
-		}
-
-		if ( isset( $args['default'] ) ) {
-			$this->overridden_default = true;
-
-			if ( 'theme_mod' === $this->get_setting_arg( 'type' ) ) {
-				add_filter( 'theme_mod_' . $control_id, array( $this, '_set_default_value' ) );
-			} elseif ( 'option' === $this->get_setting_arg( 'type' ) ) {
-				add_filter( 'default_option_' . $control_id, array( $this, '_set_default_option' ) );
-			}
-		}
+		$this->setting->set_control_args( $setting_args, $this->sanitize_callback() );
 	}
 
 	/**
@@ -167,7 +140,7 @@ abstract class Control {
 	 * @return array
 	 */
 	public function get_setting_args() {
-		return $this->setting_args;
+		return $this->setting->get_args();
 	}
 
 	/**
@@ -177,9 +150,7 @@ abstract class Control {
 	 * @return mixed
 	 */
 	public function get_setting_arg( $key ) {
-		return array_key_exists( $key, $this->setting_args )
-			? $this->setting_args[ $key ]
-			: false;
+		return $this->setting->get_arg( $key );
 	}
 
 	/**
@@ -221,7 +192,7 @@ abstract class Control {
 		}
 
 		foreach ( $args as $key => $value ) {
-			if ( array_key_exists( $key, $this->setting_args ) || 'ui_args_callback' === $key ) {
+			if ( array_key_exists( $key, Setting::DEFAULTS ) || 'ui_args_callback' === $key ) {
 				continue;
 			}
 
@@ -246,13 +217,22 @@ abstract class Control {
 	}
 
 	/**
+	 * @param array $args Control arguments.
+	 */
+	public function set_args( array $args ) {
+		foreach ( $args as $key => $value ) {
+			$this->set_arg( $key, $value );
+		}
+	}
+
+	/**
 	 * Set setting arg.
 	 *
 	 * @param string $key   The setting name.
 	 * @param mixed  $value The setting value.
 	 */
 	public function set_setting_arg( $key, $value ) {
-		$this->setting_args[ $key ] = $value;
+		$this->setting->set_control_arg( $key, $value );
 	}
 
 	/**
@@ -305,12 +285,7 @@ abstract class Control {
 	 * @return mixed
 	 */
 	public function _set_default_value( $value ) {
-		if ( is_null( $value ) || false === $value ) {
-			if ( $this->overridden_default ) {
-				return $this->get_setting_arg( 'default' );
-			}
-		}
-		return $value;
+		return $this->setting->_set_default_value( $value );
 	}
 
 	/**

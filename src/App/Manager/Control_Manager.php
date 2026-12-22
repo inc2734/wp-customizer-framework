@@ -70,7 +70,7 @@ class Control_Manager {
 		$type  = implode( '_', $_type );
 		$class = '\Inc2734\WP_Customizer_Framework\App\Control\\' . $type;
 		if ( class_exists( $class ) ) {
-			return new $class( $control_id, $args );
+			return new $class( $control_id, $args, Setting_Manager::add( $control_id ) );
 		}
 		echo esc_html( $class . ' is not found.' );
 	}
